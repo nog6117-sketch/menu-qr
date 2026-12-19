@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MENU QR | 나만의 QR 메뉴판</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root { --green:#03c75a; --ink:#222; --muted:#777; --line:#e7e9ec; --bg:#f5f7f8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family:Arial,"Malgun Gothic",sans-serif; }
+    header { background:#fff; border-bottom:1px solid var(--line); padding:17px 22px; }
+    .brand { max-width:1080px; margin:auto; display:flex; align-items:center; gap:10px; font-weight:800; font-size:21px; }
+    .logo { background:var(--green); color:white; width:34px; height:34px; display:grid; place-items:center; border-radius:10px; font-size:19px; }
+    main { max-width:1080px; margin:28px auto; padding:0 18px 40px; display:grid; grid-template-columns:1.15fr .85fr; gap:20px; }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:0 3px 14px #172b4d08; }
+    h1 { font-size:25px; margin:0 0 7px; }
+    h2 { font-size:18px; margin:0 0 16px; }
+    .sub { color:var(--muted); font-size:13px; line-height:1.6; margin:0 0 22px; }
+    label { display:block; font-size:13px; font-weight:700; margin:14px 0 7px; }
+    input { width:100%; border:1px solid #dfe3e6; border-radius:9px; padding:12px; font-size:14px; outline:none; }
+    input:focus { border-color:var(--green); box-shadow:0 0 0 3px #03c75a18; }
+    .menu-row { display:grid; grid-template-columns:1fr 110px 42px; gap:8px; margin:9px 0; }
+    button { cursor:pointer; border:0; border-radius:9px; padding:11px 14px; font-weight:700; font-size:13px; }
+    .primary { background:var(--green); color:#fff; }
+    .secondary { background:#f0f2f4; color:#333; }
+    .delete { background:#fff0f0; color:#d33; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+    .preview { background:#fff; border:1px solid var(--line); border-radius:13px; padding:20px; }
+    .preview h3 { margin:0 0 5px; font-size:22px; }
+    .preview .desc { color:var(--muted); font-size:13px; margin:0 0 18px; }
+    .dish { display:flex; justify-content:space-between; gap:12px; border-bottom:1px dashed #e5e7eb; padding:12px 0; font-size:14px; }
+    .dish strong { white-space:nowrap; }
+    .qr-wrap { text-align:center; margin-top:20px; padding:18px; background:#f8faf9; border-radius:12px; }
+    #qrcode { display:flex; justify-content:center; min-height:150px; align-items:center; }
+    #qrcode img, #qrcode canvas { max-width:100%; }
+    .hint { color:var(--muted); font-size:12px; line-height:1.6; margin-top:12px; }
+    .status { color:#167a3e; font-size:12px; min-height:18px; margin-top:8px; }
+    .empty { color:#999; text-align:center; padding:18px 0; font-size:13px; }
+    @media(max-width:760px) { main { grid-template-columns:1fr; margin-top:16px; } .panel { padding:18px; } }
+  </style>
+</head>
+<body>
+<header><div class="brand"><span class="logo">M</span> MENU QR <span style="font-size:12px;color:#888;font-weight:500">간편 QR 메뉴판</span></div></header>
+<main>
+  <section class="panel">
+    <h1>나만의 메뉴판 만들기</h1>
+    <p class="sub">가게 정보와 메뉴를 입력하면 손님에게 보여줄 메뉴판과 QR 코드를 만들 수 있어요.</p>
+
+    <label for="store">가게 이름</label>
+    <input id="store" maxlength="40" placeholder="예: 오늘의 카페" value="오늘의 카페">
+    <label for="intro">한 줄 소개 (선택)</label>
+    <input id="intro" maxlength="80" placeholder="예: 매일 신선한 커피를 준비합니다.">
+
+    <label>메뉴와 가격</label>
+    <div id="menuRows"></div>
+    <div class="actions">
+      <button class="secondary" id="addBtn" type="button">＋ 메뉴 추가</button>
+      <button class="primary" id="makeBtn" type="button">메뉴판 및 QR 만들기</button>
+    </div>
+
+    <label for="siteUrl">배포한 웹사이트 주소</label>
+    <input id="siteUrl" placeholder="배포 후 주소 입력 (예: https://아이디.github.io/menu-qr/)">
+    <p class="hint">중요: QR 코드를 손님의 휴대폰에서 열려면 먼저 웹사이트를 인터넷에 배포해야 해요. 배포 전에는 컴퓨터 안에서만 테스트할 수 있습니다.</p>
+    <div id="status" class="status" role="status"></div>
+  </section>
+
+  <section class="panel">
+    <h2>손님에게 보이는 메뉴판</h2>
+    <div class="preview">
+      <h3 id="previewStore">오늘의 카페</h3>
+      <p class="desc" id="previewIntro">메뉴를 등록해 주세요.</p>
+      <div id="previewItems"><div class="empty">아직 등록된 메뉴가 없습니다.</div></div>
+    </div>
+    <div class="qr-wrap">
+      <strong style="font-size:14px">손님용 QR 코드</strong>
+      <div id="qrcode" aria-label="생성된 QR 코드"><span class="hint">메뉴판 및 QR 만들기를 눌러주세요.</span></div>
+      <div class="actions" style="justify-content:center">
+        <button class="primary" id="downloadBtn" type="button">QR 이미지 다운로드</button>
+      </div>
+      <p class="hint">QR 코드를 스캔하면 이 메뉴판 웹페이지가 열립니다.</p>
+    </div>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let menu = [{name:"아메리카노", price:"3,500"},{name:"카페라떼", price:"4,000"}];
+
+  // QR 링크로 접속했을 때 메뉴 데이터를 불러옵니다.
+  function loadSharedMenu() {
+    const params = new URLSearchParams(location.search);
+    const raw = params.get("data");
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw);
+      if (data && Array.isArray(data.menu)) {
+        $("store").value = String(data.store || "우리 가게").slice(0,40);
+        $("intro").value = String(data.intro || "").slice(0,80);
+        menu = data.menu.slice(0,50).map(x => ({
+          name: String(x.name || "").slice(0,50),
+          price: String(x.price || "").slice(0,20)
+        }));
+        $("status").textContent = "공유된 메뉴판을 불러왔어요.";
+      }
+    } catch(e) { $("status").textContent = "메뉴 링크를 읽지 못했습니다."; }
+  }
+
+  function renderInputs() {
+    const root = $("menuRows");
+    root.innerHTML = "";
+    menu.forEach((item, index) => {
+      const row = document.createElement("div");
+      row.className = "menu-row";
+      const name = document.createElement("input");
+      name.placeholder = "메뉴 이름";
+      name.maxLength = 50;
+      name.value = item.name;
+      name.setAttribute("aria-label", "메뉴 이름 " + (index+1));
+      name.addEventListener("input", e => { menu[index].name = e.target.value; });
+      const price = document.createElement("input");
+      price.placeholder = "가격";
+      price.inputMode = "numeric";
+      price.maxLength = 20;
+      price.value = item.price;
+      price.setAttribute("aria-label", "가격 " + (index+1));
+      price.addEventListener("input", e => { menu[index].price = e.target.value; });
+      const del = document.createElement("button");
+      del.className = "delete";
+      del.textContent = "삭제";
+      del.type = "button";
+      del.addEventListener("click", () => {
+        menu.splice(index,1);
+        renderInputs();
+      });
+      row.append(name,price,del);
+      root.appendChild(row);
+    });
+  }
+
+  function getData() {
+    return {
+      store: $("store").value.trim() || "우리 가게",
+      intro: $("intro").value.trim(),
+      menu: menu.filter(x => x.name.trim()).map(x => ({name:x.name.trim(), price:x.price.trim()}))
+    };
+  }
+
+  function renderPreview(data) {
+    $("previewStore").textContent = data.store;
+    $("previewIntro").textContent = data.intro || "맛있는 메뉴를 만나보세요.";
+    const root = $("previewItems");
+    root.innerHTML = "";
+    if (!data.menu.length) {
+      root.innerHTML = '<div class="empty">등록된 메뉴가 없습니다.</div>';
+      return;
+    }
+    data.menu.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "dish";
+      const name = document.createElement("span");
+      name.textContent = item.name;
+      const price = document.createElement("strong");
+      price.textContent = item.price ? item.price + "원" : "가격 문의";
+      row.append(name,price);
+      root.appendChild(row);
+    });
+  }
+
+  function makeQR() {
+    if (typeof QRCode === "undefined") {
+      $("status").textContent = "QR 생성 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+      return;
+    }
+    const data = getData();
+    renderPreview(data);
+    const base = $("siteUrl").value.trim() || (
+      location.protocol.startsWith("http") ? location.href.split("?")[0].split("#")[0] : ""
+    );
+    if (!base) {
+      $("status").textContent = "먼저 GitHub Pages 배포 주소를 입력해 주세요. 지금은 메뉴 미리보기만 확인할 수 있어요.";
+      $("qrcode").innerHTML = '<span class="hint">배포 주소를 입력한 뒤 다시 눌러주세요.</span>';
+      return;
+    }
+    let target;
+    try {
+      const url = new URL(base);
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("주소 형식");
+      url.search = "";
+      url.hash = "";
+      url.searchParams.set("data", JSON.stringify(data));
+      target = url.toString();
+    } catch(e) {
+      $("status").textContent = "웹사이트 주소를 https://로 시작하는 올바른 주소로 입력해 주세요.";
+      return;
+    }
+    $("qrcode").innerHTML = "";
+    new QRCode($("qrcode"), {text:target, width:190, height:190, correctLevel:QRCode.CorrectLevel.M});
+    $("status").textContent = "QR 코드가 생성됐어요. 휴대폰으로 스캔해 테스트해 보세요.";
+    $("downloadBtn").dataset.ready = "yes";
+  }
+
+  $("addBtn").addEventListener("click", () => {
+    if (menu.length >= 50) { $("status").textContent = "메뉴는 최대 50개까지 추가할 수 있어요."; return; }
+    menu.push({name:"",price:""});
+    renderInputs();
+  });
+  $("makeBtn").addEventListener("click", makeQR);
+  $("downloadBtn").addEventListener("click", () => {
+    const canvas = $("qrcode").querySelector("canvas");
+    const img = $("qrcode").querySelector("img");
+    if (!canvas && !img) { $("status").textContent = "먼저 QR 코드를 만들어 주세요."; return; }
+    const link = document.createElement("a");
+    link.download = "menu-qr.png";
+    if (canvas) link.href = canvas.toDataURL("image/png");
+    else link.href = img.src;
+    link.click();
+  });
+
+  loadSharedMenu();
+  renderInputs();
+  renderPreview(getData());
+</script>
+</body>
+</html>
